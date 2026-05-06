@@ -1,0 +1,42 @@
+# Docker Compose for local development.
+#
+# `docker compose up postgres` is enough for the backend; the dashboard
+# talks to the backend over HTTP, so we don't bother with networking it
+# in. `make demo` calls compose for you.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lead_pipeline_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: leads
+    ports:
+      - "5432:5432"
+    volumes:
+      - lead_pipeline_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../Dockerfile
+    profiles: ["full"]   # opt-in: `docker compose --profile full up`
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/leads
+      DEMO_MODE: "true"
+      LOG_LEVEL: INFO
+    ports:
+      - "8000:8000"
+    command: uvicorn src.main:app --host 0.0.0.0 --port 8000
+
+volumes:
+  lead_pipeline_pg_data:

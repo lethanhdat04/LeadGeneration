@@ -40,6 +40,11 @@ async def test_demo_scrape_is_deterministic(icp: ICPDefinition) -> None:
 
 async def test_titles_biased_toward_icp(icp: ICPDefinition) -> None:
     leads = await ScraperService().scrape(uuid4(), icp, lead_count=20)
-    matching = [l for l in leads if l.title in icp.target_roles]
-    # We don't bias 100% (fixtures may pre-set titles), but the bulk should match.
+    # Substring match — fixture titles like "Co-founder & CTO" should still
+    # count as a CTO match.
+    matching = [
+        l
+        for l in leads
+        if l.title and any(t.lower() in l.title.lower() for t in icp.target_roles)
+    ]
     assert len(matching) >= 10

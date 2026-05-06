@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from typing import Optional
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -101,7 +101,7 @@ def demo(
     asyncio.run(_run())
 
 
-def _print_summary(campaign: Any, db: Any) -> None:  # type: ignore[no-redef]
+def _print_summary(campaign: Any, db: Any) -> None:
     """Pretty-print a one-page recap of the demo run."""
     table = Table(title=f"Campaign: {campaign.name}", show_header=True)
     table.add_column("Field", style="cyan")
@@ -116,10 +116,6 @@ def _print_summary(campaign: Any, db: Any) -> None:  # type: ignore[no-redef]
     table.add_row("Total tokens", str(s.total_tokens))
     table.add_row("Total cost (USD)", f"${s.total_cost_usd:.4f}")
     console.print(table)
-
-
-# Re-export to keep type hints happy for the helper above.
-from typing import Any  # noqa: E402
 
 
 if __name__ == "__main__":
