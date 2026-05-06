@@ -1,0 +1,165 @@
+{
+  "_comment": "n8n-equivalent workflow definition for non-technical clients who want to wire the same pipeline through a no-code platform. Import via n8n's 'Import from File' option. Replace credential placeholders with your own n8n credentials before running.",
+  "name": "Lead Pipeline (n8n)",
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "Webhook (POST /campaigns)",
+      "type": "n8n-nodes-base.webhook",
+      "parameters": {
+        "path": "campaigns",
+        "httpMethod": "POST",
+        "responseMode": "lastNode"
+      },
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "id": "scrape",
+      "name": "Stage A: Apify LinkedIn",
+      "type": "n8n-nodes-base.apify",
+      "parameters": {
+        "operation": "runActor",
+        "actorId": "apify/linkedin-sales-navigator-scraper",
+        "input": "={{ {\n  \"search_titles\": $json.target_roles,\n  \"search_industries\": $json.industries,\n  \"max_items\": $json.lead_count\n} }}"
+      },
+      "credentials": { "apifyApi": "REPLACE_ME" },
+      "typeVersion": 1,
+      "position": [420, 300]
+    },
+    {
+      "id": "enrich",
+      "name": "Stage B: Apollo enrichment",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apollo.io/v1/people/match",
+        "sendBody": true,
+        "bodyParameters": {
+          "name": "={{ $json.full_name }}",
+          "organization_name": "={{ $json.company }}",
+          "linkedin_url": "={{ $json.linkedin_url }}"
+        },
+        "headerParameters": { "X-Api-Key": "={{ $env.APOLLO_API_KEY }}" }
+      },
+      "typeVersion": 4,
+      "position": [640, 300]
+    },
+    {
+      "id": "qualify",
+      "name": "Stage C: Claude qualifier",
+      "type": "n8n-nodes-base.anthropic",
+      "parameters": {
+        "model": "claude-sonnet-4-5",
+        "system": "You are an SDR-grade lead qualification analyst. Score 1-10, give two-sentence reasoning, three personalization hooks, recommended angle.",
+        "tools": [
+          {
+            "name": "record_qualification",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "score": { "type": "integer", "minimum": 1, "maximum": 10 },
+                "reasoning": { "type": "string" },
+                "hooks": { "type": "array", "items": { "type": "string" } },
+                "recommended_angle": {
+                  "type": "string",
+                  "enum": ["pain_point", "social_proof", "curiosity", "value_prop"]
+                }
+              },
+              "required": ["score", "reasoning", "hooks", "recommended_angle"]
+            }
+          }
+        ],
+        "tool_choice": { "type": "tool", "name": "record_qualification" }
+      },
+      "credentials": { "anthropicApi": "REPLACE_ME" },
+      "typeVersion": 1,
+      "position": [860, 300]
+    },
+    {
+      "id": "branch",
+      "name": "Score >= 7?",
+      "type": "n8n-nodes-base.if",
+      "parameters": {
+        "conditions": {
+          "number": [
+            { "value1": "={{ $json.score }}", "operation": "largerEqual", "value2": 7 }
+          ]
+        }
+      },
+      "typeVersion": 1,
+      "position": [1080, 300]
+    },
+    {
+      "id": "draft",
+      "name": "Stage D: Claude drafter",
+      "type": "n8n-nodes-base.anthropic",
+      "parameters": {
+        "model": "claude-sonnet-4-5",
+        "system": "You are a senior B2B SDR. Write 3 cold emails (pain_point, social_proof, value_prop), each <100 words, ending with a 15-min call ask, referencing >=2 hooks each.",
+        "tools": [
+          {
+            "name": "submit_drafts",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "drafts": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "variant": { "type": "integer" },
+                      "angle": { "type": "string" },
+                      "subject": { "type": "string" },
+                      "body": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tool_choice": { "type": "tool", "name": "submit_drafts" }
+      },
+      "credentials": { "anthropicApi": "REPLACE_ME" },
+      "typeVersion": 1,
+      "position": [1300, 220]
+    },
+    {
+      "id": "save",
+      "name": "Save to Postgres",
+      "type": "n8n-nodes-base.postgres",
+      "parameters": {
+        "operation": "insert",
+        "table": "leads",
+        "columns": "campaign_id,full_name,title,company,email,score,reasoning,hooks,email_drafts,status"
+      },
+      "credentials": { "postgres": "REPLACE_ME" },
+      "typeVersion": 2.4,
+      "position": [1520, 300]
+    },
+    {
+      "id": "slack",
+      "name": "Stage E: Slack notify",
+      "type": "n8n-nodes-base.slack",
+      "parameters": {
+        "channel": "#sales-ops",
+        "text": "Campaign {{ $json.campaign.name }} complete: {{ $json.stats.qualified_leads }} qualified / {{ $json.stats.raw_leads }} processed."
+      },
+      "credentials": { "slackApi": "REPLACE_ME" },
+      "typeVersion": 2,
+      "position": [1740, 300]
+    }
+  ],
+  "connections": {
+    "Webhook (POST /campaigns)": { "main": [[{ "node": "Stage A: Apify LinkedIn", "type": "main", "index": 0 }]] },
+    "Stage A: Apify LinkedIn":   { "main": [[{ "node": "Stage B: Apollo enrichment", "type": "main", "index": 0 }]] },
+    "Stage B: Apollo enrichment": { "main": [[{ "node": "Stage C: Claude qualifier", "type": "main", "index": 0 }]] },
+    "Stage C: Claude qualifier":  { "main": [[{ "node": "Score >= 7?", "type": "main", "index": 0 }]] },
+    "Score >= 7?":                { "main": [[{ "node": "Stage D: Claude drafter", "type": "main", "index": 0 }], [{ "node": "Save to Postgres", "type": "main", "index": 0 }]] },
+    "Stage D: Claude drafter":    { "main": [[{ "node": "Save to Postgres", "type": "main", "index": 0 }]] },
+    "Save to Postgres":           { "main": [[{ "node": "Stage E: Slack notify", "type": "main", "index": 0 }]] }
+  }
+}
