@@ -7,7 +7,7 @@ from enum import Enum
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -39,7 +39,7 @@ class EnrichedLead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID | None = None
-    raw_lead_id: UUID
+    raw_lead_id: UUID | None = None  # may be None until the raw lead is persisted
     campaign_id: UUID
     email: str | None = None  # not EmailStr — Apollo occasionally returns guessed emails
     phone: str | None = None
@@ -95,13 +95,11 @@ class EmailDraft(BaseModel):
     body: str = Field(..., min_length=1, max_length=2000)
     word_count: int = Field(default=0, ge=0)
 
-    @field_validator("word_count", mode="before")
-    @classmethod
-    def _compute_word_count(cls, v: int | None, info: Any) -> int:
-        if v:
-            return v
-        body = info.data.get("body", "") if hasattr(info, "data") else ""
-        return len(body.split())
+    @model_validator(mode="after")
+    def _ensure_word_count(self) -> EmailDraft:
+        if not self.word_count:
+            object.__setattr__(self, "word_count", len(self.body.split()))
+        return self
 
 
 # ---------------------------------------------------------------------------
