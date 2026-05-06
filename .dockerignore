@@ -1,0 +1,22 @@
+# Don't ship local state into the build context.
+.git
+.gitignore
+.venv
+.demo-state
+*.log
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.coverage
+**/htmlcov
+backend/tests
+dashboard/node_modules
+dashboard/.next
+dashboard/out
+docs/screenshots
+.env
+.env.*
+*.sqlite
+*.db
