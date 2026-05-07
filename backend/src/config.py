@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # --- Supabase / Postgres
     supabase_url: str = "http://localhost:54321"
     supabase_key: str = "demo-anon-key"
-    database_url: str = "postgresql://postgres:postgres@localhost:5432/leads"
+    database_url: str = "postgresql://postgres:postgres@localhost:54322/leads"
 
     # --- Apify
     apify_api_token: str = "apify_api_REPLACE_ME"

@@ -9,10 +9,16 @@
         migrate seed-demo run-pipeline-demo \
         backend dashboard test lint typecheck format clean
 
-PYTHON ?= python3
-VENV   ?= .venv
-PIP    := $(VENV)/bin/pip
-PY     := $(VENV)/bin/python
+PYTHON       ?= python3
+VENV         ?= .venv
+PIP          := $(VENV)/bin/pip
+PY           := $(VENV)/bin/python
+# Host port for the demo Postgres container. We default to 54322 (not
+# 5432) so the demo never collides with a system Postgres install. Override
+# with `PG_HOST_PORT=5432 make demo` if you want the canonical port.
+PG_HOST_PORT ?= 54322
+DATABASE_URL := postgresql://postgres:postgres@localhost:$(PG_HOST_PORT)/leads
+export PG_HOST_PORT
 
 help: ## Show this help message
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -50,7 +56,7 @@ db-shell: ## Open psql shell
 	docker compose exec postgres psql -U postgres -d leads
 
 migrate: ## Apply pending migrations
-	cd backend && DATABASE_URL=postgresql://postgres:postgres@localhost:5432/leads \
+	cd backend && DATABASE_URL=$(DATABASE_URL) \
 		$(abspath $(PY)) -m src.cli migrate
 
 # ---------------------------------------------------------------------------
@@ -60,12 +66,11 @@ demo: ## Full demo: db + migrations + pipeline + dashboard, opens browser
 	@./scripts/demo.sh
 
 run-pipeline-demo: ## Run the pipeline once with synthetic data (assumes DB up)
-	cd backend && DEMO_MODE=true \
-		DATABASE_URL=postgresql://postgres:postgres@localhost:5432/leads \
+	cd backend && DEMO_MODE=true DATABASE_URL=$(DATABASE_URL) \
 		$(abspath $(PY)) -m src.cli demo --lead-count 50
 
 backend: ## Run the backend dev server (assumes DB up)
-	cd backend && DATABASE_URL=postgresql://postgres:postgres@localhost:5432/leads \
+	cd backend && DATABASE_URL=$(DATABASE_URL) \
 		$(abspath $(PY)) -m src.cli serve --reload
 
 dashboard: ## Run the dashboard dev server

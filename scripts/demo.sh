@@ -17,6 +17,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENV="${ROOT}/.venv"
 LOG_DIR="${ROOT}/.demo-state"
+# Host port the demo Postgres binds to. Default 54322 to avoid colliding
+# with a system Postgres on 5432. Override with PG_HOST_PORT=5432.
+export PG_HOST_PORT="${PG_HOST_PORT:-54322}"
+DATABASE_URL="postgresql://postgres:postgres@localhost:${PG_HOST_PORT}/leads"
 mkdir -p "${LOG_DIR}"
 
 cyan() { printf "\033[36m%s\033[0m\n" "$*"; }
@@ -82,7 +86,17 @@ fi
 # ----------------------------------------------------------------------
 # 3. Postgres in docker
 # ----------------------------------------------------------------------
-cyan "==> Starting Postgres"
+# Detect host-port collision before docker tries (and gives a worse error).
+# bash's /dev/tcp lets us probe without lsof/netcat.
+if (echo > "/dev/tcp/127.0.0.1/${PG_HOST_PORT}") 2>/dev/null; then
+    red "==> ERROR: host port ${PG_HOST_PORT} is already in use."
+    yellow "    Something else is bound to that port (another Postgres? a previous demo run?)."
+    yellow "    Either stop it, or pick a different port:"
+    yellow "        PG_HOST_PORT=15432 make demo"
+    exit 1
+fi
+
+cyan "==> Starting Postgres on host port ${PG_HOST_PORT}"
 (cd "${ROOT}" && docker compose up -d postgres) >/dev/null
 until docker compose exec -T postgres pg_isready -U postgres -q 2>/dev/null; do
     sleep 1
@@ -93,13 +107,13 @@ green "Postgres ready"
 # 4 + 5. Migrations and pipeline
 # ----------------------------------------------------------------------
 cyan "==> Applying migrations"
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/leads" \
+DATABASE_URL="${DATABASE_URL}" \
     PYTHONPATH="${ROOT}/backend" \
     "${VENV}/bin/python" -m src.cli migrate
 
 cyan "==> Running pipeline with synthetic data (50 leads)"
 DEMO_MODE=true \
-    DATABASE_URL="postgresql://postgres:postgres@localhost:5432/leads" \
+    DATABASE_URL="${DATABASE_URL}" \
     PYTHONPATH="${ROOT}/backend" \
     "${VENV}/bin/python" -m src.cli demo --lead-count 50
 
@@ -109,7 +123,7 @@ DEMO_MODE=true \
 cyan "==> Starting backend on :8000"
 (
     cd "${ROOT}/backend"
-    DATABASE_URL="postgresql://postgres:postgres@localhost:5432/leads" \
+    DATABASE_URL="${DATABASE_URL}" \
         DEMO_MODE=true \
         "${VENV}/bin/python" -m src.cli serve --port 8000 \
         > "${LOG_DIR}/backend.log" 2>&1

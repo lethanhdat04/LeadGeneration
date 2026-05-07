@@ -3,6 +3,10 @@
 # `docker compose up postgres` is enough for the backend; the dashboard
 # talks to the backend over HTTP, so we don't bother with networking it
 # in. `make demo` calls compose for you.
+#
+# We bind Postgres to host port 54322 by default (not 5432) so the demo
+# does not collide with a system Postgres install or another running
+# container. Override with `PG_HOST_PORT=5432 docker compose up postgres`.
 services:
   postgres:
     image: postgres:16-alpine
@@ -13,7 +17,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: leads
     ports:
-      - "5432:5432"
+      - "${PG_HOST_PORT:-54322}:5432"
     volumes:
       - lead_pipeline_pg_data:/var/lib/postgresql/data
     healthcheck:
