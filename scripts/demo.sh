@@ -35,10 +35,38 @@ trap cleanup EXIT INT TERM
 
 # ----------------------------------------------------------------------
 # 1. Python venv
+#
+# Debian/Ubuntu ship a minimal `python3` that lacks ensurepip; in that
+# case `python3 -m venv` fails. We fall back to creating a venv without
+# pip and bootstrapping pip via get-pip.py so the user doesn't have to
+# `apt install python3-venv` to run the demo.
 # ----------------------------------------------------------------------
-if [[ ! -d "${VENV}" ]]; then
+ensure_venv() {
+    if "${VENV}/bin/python" -m pip --version >/dev/null 2>&1; then
+        return 0
+    fi
+    if python3 -m venv "${VENV}" 2>/dev/null; then
+        return 0
+    fi
+    yellow "==> ensurepip unavailable on this Python; bootstrapping pip manually"
+    rm -rf "${VENV}"
+    python3 -m venv --without-pip "${VENV}"
+    local get_pip=/tmp/get-pip-$$.py
+    if command -v curl >/dev/null; then
+        curl -fsSL https://bootstrap.pypa.io/get-pip.py -o "${get_pip}"
+    elif command -v wget >/dev/null; then
+        wget -q https://bootstrap.pypa.io/get-pip.py -O "${get_pip}"
+    else
+        red "ERROR: need curl or wget to bootstrap pip, or apt install python3-venv"
+        exit 1
+    fi
+    "${VENV}/bin/python" "${get_pip}" --quiet
+    rm -f "${get_pip}"
+}
+
+if [[ ! -d "${VENV}" ]] || ! "${VENV}/bin/python" -m pip --version >/dev/null 2>&1; then
     cyan "==> Creating Python venv at ${VENV}"
-    python3 -m venv "${VENV}"
+    ensure_venv
     "${VENV}/bin/pip" install --quiet --upgrade pip
     "${VENV}/bin/pip" install --quiet -e "${ROOT}/backend[dev]"
 fi
