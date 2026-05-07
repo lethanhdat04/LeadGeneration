@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     @property
     def is_demo(self) -> bool:
         """True if the pipeline should run with mocked external services."""
-        return self.demo_mode or self.app_env == "development" and self.anthropic_api_key.endswith("REPLACE_ME")
+        return self.demo_mode or (self.app_env == "development" and self.anthropic_api_key.endswith("REPLACE_ME"))
 
     @property
     def slack_enabled(self) -> bool:

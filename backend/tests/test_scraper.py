@@ -35,7 +35,7 @@ async def test_demo_scrape_is_deterministic(icp: ICPDefinition) -> None:
     cid = uuid4()
     a = await ScraperService().scrape(cid, icp, lead_count=5)
     b = await ScraperService().scrape(cid, icp, lead_count=5)
-    assert [l.full_name for l in a] == [l.full_name for l in b]
+    assert [lead.full_name for lead in a] == [lead.full_name for lead in b]
 
 
 async def test_titles_biased_toward_icp(icp: ICPDefinition) -> None:
@@ -43,8 +43,9 @@ async def test_titles_biased_toward_icp(icp: ICPDefinition) -> None:
     # Substring match — fixture titles like "Co-founder & CTO" should still
     # count as a CTO match.
     matching = [
-        l
-        for l in leads
-        if l.title and any(t.lower() in l.title.lower() for t in icp.target_roles)
+        lead
+        for lead in leads
+        if lead.title
+        and any(t.lower() in lead.title.lower() for t in icp.target_roles)
     ]
     assert len(matching) >= 10

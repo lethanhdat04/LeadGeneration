@@ -8,8 +8,8 @@ so we don't try to connect to a real Postgres.
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 import pytest
 from fastapi.testclient import TestClient
@@ -105,7 +105,7 @@ async def test_filters_by_min_score(
     res = client.get("/api/leads?min_score=8")
     assert res.status_code == 200
     leads = res.json()
-    assert all(l["score"] >= 8 for l in leads)
+    assert all(lead["score"] >= 8 for lead in leads)
 
 
 async def test_approve_and_sent_transitions(

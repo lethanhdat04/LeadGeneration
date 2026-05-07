@@ -12,8 +12,8 @@ external dependency has an in-memory drop-in:
 
 from __future__ import annotations
 
-import os
 import sys
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -68,15 +68,15 @@ def store() -> InMemoryStore:
 @pytest.fixture
 def patched_repo(monkeypatch: pytest.MonkeyPatch, store: InMemoryStore):
     """Monkeypatch every repository function to use ``store``."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from src.db import repository
     from src.models.campaign import Campaign, CampaignStats, CampaignStatus
-    from src.models.lead import EmailDraft, EnrichedLead, Lead, LeadStatus, RawLead
+    from src.models.lead import EnrichedLead, Lead, LeadStatus, RawLead
 
     async def create_campaign(db, *, name, icp, lead_count, correlation_id):
         cid = uuid4()
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         record = {
             "id": cid,
             "name": name,
@@ -113,7 +113,7 @@ def patched_repo(monkeypatch: pytest.MonkeyPatch, store: InMemoryStore):
             new_id = uuid4()
             record = lead.model_dump()
             record["id"] = new_id
-            record["created_at"] = datetime.now(timezone.utc)
+            record["created_at"] = datetime.now(UTC)
             store.raw_leads[new_id] = record
             out.append(RawLead(**record))
         return out
@@ -122,7 +122,7 @@ def patched_repo(monkeypatch: pytest.MonkeyPatch, store: InMemoryStore):
         new_id = enriched.id or uuid4()
         record = enriched.model_dump()
         record["id"] = new_id
-        record["created_at"] = datetime.now(timezone.utc)
+        record["created_at"] = datetime.now(UTC)
         store.enriched_leads[new_id] = record
         return EnrichedLead(**record)
 
@@ -161,8 +161,8 @@ def patched_repo(monkeypatch: pytest.MonkeyPatch, store: InMemoryStore):
             "recommended_angle": recommended_angle,
             "email_drafts": [d.model_dump() for d in (email_drafts or [])],
             "status": status.value,
-            "created_at": datetime.now(timezone.utc),
-            "updated_at": datetime.now(timezone.utc),
+            "created_at": datetime.now(UTC),
+            "updated_at": datetime.now(UTC),
         }
         store.leads[new_id] = rec
         return Lead.from_record(rec)

@@ -15,9 +15,10 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, AsyncIterator
+from typing import Any
 from uuid import UUID
 
 import asyncpg
@@ -108,7 +109,8 @@ class Database:
 
     async def execute(self, query: str, *args: Any) -> str:
         async with self.acquire() as conn:
-            return await conn.execute(query, *args)
+            result: str = await conn.execute(query, *args)
+            return result
 
     @staticmethod
     def _record_to_dict(record: asyncpg.Record | None) -> dict[str, Any]:

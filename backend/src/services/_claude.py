@@ -41,7 +41,7 @@ _client: AsyncAnthropic | None = None
 
 def _get_semaphore(settings: Settings) -> asyncio.Semaphore:
     global _semaphore
-    if _semaphore is None or _semaphore._value > settings.claude_max_concurrency:  # type: ignore[attr-defined]
+    if _semaphore is None:
         _semaphore = asyncio.Semaphore(settings.claude_max_concurrency)
     return _semaphore
 
@@ -101,7 +101,10 @@ async def call_with_tool(
 
     async def _invoke() -> Message:
         async with sem:
-            return await client.messages.create(
+            # The SDK uses TypedDicts; we build plain dicts for clarity and
+            # pass them through. mypy strict can't reconcile the dict literal
+            # with the TypedDict overload, so we cast at the call boundary.
+            message: Message = await client.messages.create(  # type: ignore[call-overload]
                 model=settings.claude_model,
                 max_tokens=max_tokens,
                 system=system,
@@ -109,6 +112,7 @@ async def call_with_tool(
                 tool_choice={"type": "tool", "name": tool_name},
                 messages=[{"role": "user", "content": user_message}],
             )
+            return message
 
     async for attempt in async_retrying(retry_on=(APIError, APIStatusError, TimeoutError)):
         with attempt:
@@ -132,12 +136,13 @@ async def call_text(
 
     async def _invoke() -> Message:
         async with sem:
-            return await client.messages.create(
+            message: Message = await client.messages.create(
                 model=settings.claude_model,
                 max_tokens=max_tokens,
                 system=system,
                 messages=[{"role": "user", "content": user_message}],
             )
+            return message
 
     async for attempt in async_retrying(retry_on=(APIError, APIStatusError, TimeoutError)):
         with attempt:

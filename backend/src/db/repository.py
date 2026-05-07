@@ -97,41 +97,40 @@ async def insert_raw_leads(
     if not leads:
         return []
     out: list[RawLead] = []
-    async with db.acquire() as conn:
-        async with conn.transaction():
-            for lead in leads:
-                row = await conn.fetchrow(
-                    """
+    async with db.acquire() as conn, conn.transaction():
+        for lead in leads:
+            row = await conn.fetchrow(
+                """
                     INSERT INTO raw_leads
                         (campaign_id, source, full_name, title, company,
                          linkedin_url, location, payload)
                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
                     RETURNING *
                     """,
-                    lead.campaign_id,
-                    lead.source,
-                    lead.full_name,
-                    lead.title,
-                    lead.company,
-                    lead.linkedin_url,
-                    lead.location,
-                    json.dumps(lead.payload),
+                lead.campaign_id,
+                lead.source,
+                lead.full_name,
+                lead.title,
+                lead.company,
+                lead.linkedin_url,
+                lead.location,
+                json.dumps(lead.payload),
+            )
+            assert row
+            out.append(
+                RawLead(
+                    id=row["id"],
+                    campaign_id=row["campaign_id"],
+                    source=row["source"],
+                    full_name=row["full_name"],
+                    title=row["title"],
+                    company=row["company"],
+                    linkedin_url=row["linkedin_url"],
+                    location=row["location"],
+                    payload=lead.payload,
+                    created_at=row["created_at"],
                 )
-                assert row
-                out.append(
-                    RawLead(
-                        id=row["id"],
-                        campaign_id=row["campaign_id"],
-                        source=row["source"],
-                        full_name=row["full_name"],
-                        title=row["title"],
-                        company=row["company"],
-                        linkedin_url=row["linkedin_url"],
-                        location=row["location"],
-                        payload=lead.payload,
-                        created_at=row["created_at"],
-                    )
-                )
+            )
     return out
 
 

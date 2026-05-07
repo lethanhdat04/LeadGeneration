@@ -18,8 +18,9 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
+from typing import Any
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
@@ -248,5 +249,5 @@ async def export_csv(
 async def usage(
     campaign_id: UUID | None = None,
     db: Database = Depends(get_db),
-) -> dict:
+) -> dict[str, Any]:
     return await repository.usage_summary(db, campaign_id)

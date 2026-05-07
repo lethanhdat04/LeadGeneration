@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import random
 from typing import Any
-from uuid import UUID
 
 import httpx
 
@@ -64,7 +63,8 @@ class EnricherService:
             }
             resp = await client.post(url, json=params)
             resp.raise_for_status()
-            return resp.json()
+            data: dict[str, Any] = resp.json()
+            return data
         finally:
             if self._client is None:
                 await client.aclose()

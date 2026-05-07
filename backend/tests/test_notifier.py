@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+from datetime import UTC
 from uuid import uuid4
 
 import pytest
@@ -13,9 +13,9 @@ from src.services.notifier import SlackNotifier
 
 
 def _campaign() -> Campaign:
-    from datetime import datetime, timezone
+    from datetime import datetime
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return Campaign(
         id=uuid4(),
         name="t",
@@ -48,7 +48,7 @@ async def test_notifier_posts_when_webhook_set(
     posts: list[dict] = []
 
     class _MockClient:
-        async def post(self, url: str, json: dict) -> "_MockResp":
+        async def post(self, url: str, json: dict) -> _MockResp:
             posts.append({"url": url, "json": json})
             return _MockResp()
 

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -105,7 +105,7 @@ class EmailDraft(BaseModel):
 # ---------------------------------------------------------------------------
 # Final CRM-shaped record
 # ---------------------------------------------------------------------------
-class LeadStatus(str, Enum):
+class LeadStatus(StrEnum):
     NEW = "new"
     QUALIFIED = "qualified"
     REJECTED = "rejected"

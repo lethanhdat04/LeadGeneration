@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class CampaignStatus(str, Enum):
+class CampaignStatus(StrEnum):
     """Lifecycle states for a campaign run."""
 
     PENDING = "pending"

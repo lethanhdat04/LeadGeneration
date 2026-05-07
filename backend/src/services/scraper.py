@@ -87,7 +87,8 @@ class ScraperService:
 def _load_fixture() -> list[dict[str, Any]]:
     if LINKEDIN_FIXTURE.exists():
         try:
-            return json.loads(LINKEDIN_FIXTURE.read_text())
+            data: list[dict[str, Any]] = json.loads(LINKEDIN_FIXTURE.read_text())
+            return data
         except (json.JSONDecodeError, OSError):
             return []
     return []

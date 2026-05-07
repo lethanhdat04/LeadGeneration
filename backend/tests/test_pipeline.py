@@ -14,7 +14,6 @@ from src.models.campaign import CampaignStatus, ICPDefinition
 from src.models.lead import LeadStatus
 from src.workers.pipeline import run_campaign_sync
 
-
 pytestmark = pytest.mark.integration
 
 

@@ -229,6 +229,11 @@ class Pipeline:
 # ---------------------------------------------------------------------------
 # Convenience helpers used by the API and CLI
 # ---------------------------------------------------------------------------
+# Hold strong references to background tasks so they aren't GC'd mid-flight.
+# https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task
+_BACKGROUND_TASKS: set[asyncio.Task[Campaign]] = set()
+
+
 async def launch_campaign(
     db: Database,
     *,
@@ -247,7 +252,9 @@ async def launch_campaign(
         correlation_id=correlation_id,
     )
     pipeline = Pipeline(db, settings)
-    asyncio.create_task(pipeline.run(campaign))
+    task = asyncio.create_task(pipeline.run(campaign))
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
     return campaign
 
 

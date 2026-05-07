@@ -15,7 +15,7 @@ from uuid import UUID
 from src.config import Settings, get_settings
 from src.db.client import Database
 from src.models.campaign import ICPDefinition
-from src.models.lead import EnrichedLead, QualificationResult, RawLead
+from src.models.lead import EnrichedLead, QualificationResult, RawLead, RecommendedAngle
 from src.services._claude import (
     ClaudeCallResult,
     call_with_tool,
@@ -163,8 +163,9 @@ def _mock_qualify(
     score = 4
 
     # Role match
-    role_match = raw.title and any(
-        target.lower() in raw.title.lower() for target in icp.target_roles
+    role_match = bool(
+        raw.title
+        and any(target.lower() in raw.title.lower() for target in icp.target_roles)
     )
     if role_match:
         score += 2
@@ -209,7 +210,7 @@ def _mock_qualify(
     if not hooks:
         hooks.append(f"{raw.title or 'Senior leader'} at {raw.company}")
 
-    angle = (
+    angle: RecommendedAngle = (
         "social_proof"
         if (enriched.funding_stage and "Series" in enriched.funding_stage)
         else "value_prop"
@@ -223,7 +224,7 @@ def _mock_qualify(
         score=score,
         reasoning=reasoning,
         hooks=hooks[:3],
-        recommended_angle=angle,  # type: ignore[arg-type]
+        recommended_angle=angle,
     )
 
 

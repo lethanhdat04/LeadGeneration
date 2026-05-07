@@ -66,9 +66,6 @@ green "Postgres ready"
 # ----------------------------------------------------------------------
 cyan "==> Applying migrations"
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/leads" \
-    "${VENV}/bin/python" -m src.cli migrate \
-    --help > /dev/null 2>&1 || true   # warm-up so first real call has nicer output
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/leads" \
     PYTHONPATH="${ROOT}/backend" \
     "${VENV}/bin/python" -m src.cli migrate
 
