@@ -1,5 +1,7 @@
 # Project: AI Lead Generation & Enrichment Pipeline
 
+> **Implementation status:** The original scope below is complete. The current product also includes a dashboard campaign launcher, automatic progress polling, guarded lead-status transitions, filtered/single-lead CSV export with all three drafts, graceful background-task shutdown, environment-based CORS, and a portfolio social card. See `README.md`, `ARCHITECTURE.md`, and `docs/PORTFOLIO_GUIDE_VI.md` for the maintained documentation.
+
 ## Goal
 Build a production-ready system that automatically finds, enriches, qualifies, and writes personalized outreach emails for B2B leads. This is a portfolio project for an Upwork freelance profile, so code quality, documentation, and demo-ability matter as much as functionality.
 

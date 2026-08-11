@@ -7,12 +7,15 @@ final stats are coherent.
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from src.config import get_settings
+from src.db import repository
 from src.models.campaign import CampaignStatus, ICPDefinition
 from src.models.lead import LeadStatus
-from src.workers.pipeline import run_campaign_sync
+from src.workers.pipeline import Pipeline, run_campaign_sync
 
 pytestmark = pytest.mark.integration
 
@@ -56,3 +59,33 @@ async def test_pipeline_persists_leads(patched_repo, fake_db, icp: ICPDefinition
     ]
     for r in qualified_with_drafts:
         assert len(r["email_drafts"]) == 3
+
+
+async def test_cancelled_pipeline_is_recorded_as_failed(
+    monkeypatch: pytest.MonkeyPatch, patched_repo, fake_db, icp: ICPDefinition
+) -> None:
+    campaign = await repository.create_campaign(
+        fake_db,
+        name="cancel-test",
+        icp=icp,
+        lead_count=5,
+        correlation_id="camp-cancel-test",
+    )
+    pipeline = Pipeline(fake_db)
+    started = asyncio.Event()
+
+    async def wait_forever(_campaign):
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(pipeline, "_stage_scrape", wait_forever)
+    task = asyncio.create_task(pipeline.run(campaign))
+    await started.wait()
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    stored = patched_repo.campaigns[campaign.id]
+    assert stored["status"] == CampaignStatus.FAILED.value
+    assert stored["error"] == "campaign cancelled during application shutdown"

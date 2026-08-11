@@ -9,6 +9,15 @@ export type LeadStatus =
   | "approved"
   | "sent";
 
+export type CampaignStatus =
+  | "pending"
+  | "scraping"
+  | "enriching"
+  | "qualifying"
+  | "drafting"
+  | "complete"
+  | "failed";
+
 export type RecommendedAngle =
   | "pain_point"
   | "social_proof"
@@ -30,7 +39,9 @@ export interface Lead {
   title: string | null;
   company: string;
   email: string | null;
+  phone: string | null;
   linkedin_url: string | null;
+  location: string | null;
   industry: string | null;
   company_size: string | null;
   funding_stage: string | null;
@@ -57,13 +68,36 @@ export interface CampaignStats {
 export interface Campaign {
   id: string;
   name: string;
+  icp: {
+    target_roles: string[];
+    company_size: string;
+    industries: string[];
+    geography: string[];
+    signals: string[];
+  };
   lead_count: number;
-  status: string;
+  status: CampaignStatus;
   correlation_id: string;
   error: string | null;
   stats: CampaignStats;
   created_at: string;
   updated_at: string;
+}
+
+export interface CampaignCreate {
+  name: string;
+  target_roles: string[];
+  company_size: string;
+  industries: string[];
+  geography: string[];
+  signals: string[];
+  lead_count: number;
+}
+
+export interface ApiInfo {
+  name: string;
+  version: string;
+  demo_mode: boolean;
 }
 
 export interface UsageSummary {

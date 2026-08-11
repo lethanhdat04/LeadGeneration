@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, SearchX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { Lead } from "@/lib/types";
 import { scoreColor, statusColor } from "@/lib/utils";
@@ -13,14 +13,20 @@ interface Props {
 export function LeadsTable({ leads, onSelect }: Props) {
   if (leads.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
-        No leads match these filters.
+      <div className="flex flex-col items-center rounded-2xl border border-dashed bg-white/50 p-12 text-center">
+        <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-stone-100">
+          <SearchX className="h-5 w-5 text-stone-500" />
+        </div>
+        <div className="font-medium">No leads found</div>
+        <div className="mt-1 text-sm text-muted-foreground">
+          Launch a campaign or broaden the current filters.
+        </div>
       </div>
     );
   }
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
-      <table className="w-full text-sm">
+    <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
+      <table className="w-full min-w-[780px] text-sm">
         <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
             <Th>Name</Th>
@@ -37,7 +43,11 @@ export function LeadsTable({ leads, onSelect }: Props) {
             <tr
               key={lead.id}
               onClick={() => onSelect(lead)}
-              className="cursor-pointer border-t transition-colors hover:bg-accent/40"
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") onSelect(lead);
+              }}
+              tabIndex={0}
+              className="cursor-pointer border-t transition-colors hover:bg-emerald-50/50 focus:bg-emerald-50/50 focus:outline-none"
             >
               <Td className="font-medium">{lead.full_name}</Td>
               <Td className="text-muted-foreground">{lead.title ?? "—"}</Td>

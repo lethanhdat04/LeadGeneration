@@ -32,9 +32,9 @@ from src.config import Settings, get_settings
 from src.db import repository
 from src.db.client import Database, get_db
 from src.models.campaign import Campaign, CampaignCreate
-from src.models.lead import Lead, LeadStatus
+from src.models.lead import EmailDraft, Lead, LeadStatus
 from src.utils.logging import configure_logging, get_logger
-from src.workers.pipeline import launch_campaign
+from src.workers.pipeline import launch_campaign, shutdown_campaign_tasks
 
 log = get_logger(__name__)
 
@@ -53,6 +53,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             log.warning("startup.migrations_failed", error=str(exc))
         yield
     finally:
+        await shutdown_campaign_tasks()
         await db.disconnect()
 
 
@@ -63,10 +64,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # tightened in production via env-var-driven config
-    allow_credentials=True,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -185,6 +187,14 @@ async def get_lead(lead_id: UUID, db: Database = Depends(get_db)) -> Lead:
 
 @app.post("/api/leads/{lead_id}/approve", response_model=Lead, tags=["leads"])
 async def approve_lead(lead_id: UUID, db: Database = Depends(get_db)) -> Lead:
+    current = await repository.get_lead(db, lead_id)
+    if not current:
+        raise HTTPException(status_code=404, detail="lead not found")
+    if current.status not in {LeadStatus.READY_FOR_REVIEW, LeadStatus.APPROVED}:
+        raise HTTPException(
+            status_code=409,
+            detail=f"lead cannot be approved from status '{current.status.value}'",
+        )
     await repository.update_lead_status(db, lead_id, LeadStatus.APPROVED)
     lead = await repository.get_lead(db, lead_id)
     if not lead:
@@ -194,6 +204,14 @@ async def approve_lead(lead_id: UUID, db: Database = Depends(get_db)) -> Lead:
 
 @app.post("/api/leads/{lead_id}/sent", response_model=Lead, tags=["leads"])
 async def mark_sent(lead_id: UUID, db: Database = Depends(get_db)) -> Lead:
+    current = await repository.get_lead(db, lead_id)
+    if not current:
+        raise HTTPException(status_code=404, detail="lead not found")
+    if current.status not in {LeadStatus.APPROVED, LeadStatus.SENT}:
+        raise HTTPException(
+            status_code=409,
+            detail=f"lead cannot be marked sent from status '{current.status.value}'",
+        )
     await repository.update_lead_status(db, lead_id, LeadStatus.SENT)
     lead = await repository.get_lead(db, lead_id)
     if not lead:
@@ -203,23 +221,59 @@ async def mark_sent(lead_id: UUID, db: Database = Depends(get_db)) -> Lead:
 
 @app.get("/api/leads.csv", tags=["leads"])
 async def export_csv(
+    lead_id: UUID | None = None,
     campaign_id: UUID | None = None,
     min_score: int | None = Query(None, ge=1, le=10),
+    max_score: int | None = Query(None, ge=1, le=10),
+    status: LeadStatus | None = None,
     db: Database = Depends(get_db),
 ) -> Response:
-    leads = await repository.list_leads(
-        db, campaign_id=campaign_id, min_score=min_score, limit=500
-    )
+    if min_score is not None and max_score is not None and min_score > max_score:
+        raise HTTPException(status_code=422, detail="min_score must not exceed max_score")
+
+    if lead_id is not None:
+        lead = await repository.get_lead(db, lead_id)
+        if not lead:
+            raise HTTPException(status_code=404, detail="lead not found")
+        leads = [lead]
+    else:
+        leads = await repository.list_leads(
+            db,
+            campaign_id=campaign_id,
+            min_score=min_score,
+            max_score=max_score,
+            status=status,
+            limit=500,
+        )
+
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(
         [
-            "id", "full_name", "title", "company", "email", "linkedin_url",
-            "score", "recommended_angle", "status", "subject_v1", "body_v1",
+            "id",
+            "full_name",
+            "title",
+            "company",
+            "email",
+            "phone",
+            "linkedin_url",
+            "location",
+            "industry",
+            "company_size",
+            "funding_stage",
+            "score",
+            "recommended_angle",
+            "status",
+            "subject_v1",
+            "body_v1",
+            "subject_v2",
+            "body_v2",
+            "subject_v3",
+            "body_v3",
         ]
     )
     for lead in leads:
-        first_draft = lead.email_drafts[0] if lead.email_drafts else None
+        drafts: list[EmailDraft | None] = [*lead.email_drafts, None, None, None]
         writer.writerow(
             [
                 str(lead.id),
@@ -227,12 +281,21 @@ async def export_csv(
                 lead.title or "",
                 lead.company,
                 lead.email or "",
+                lead.phone or "",
                 lead.linkedin_url or "",
-                lead.score or "",
+                lead.location or "",
+                lead.industry or "",
+                lead.company_size or "",
+                lead.funding_stage or "",
+                lead.score if lead.score is not None else "",
                 lead.recommended_angle or "",
                 lead.status.value,
-                first_draft.subject if first_draft else "",
-                first_draft.body.replace("\n", " \\n ") if first_draft else "",
+                drafts[0].subject if drafts[0] else "",
+                drafts[0].body if drafts[0] else "",
+                drafts[1].subject if drafts[1] else "",
+                drafts[1].body if drafts[1] else "",
+                drafts[2].subject if drafts[2] else "",
+                drafts[2].body if drafts[2] else "",
             ]
         )
     return Response(

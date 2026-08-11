@@ -91,6 +91,15 @@ class Pipeline:
                 drafts=stats.email_drafts,
             )
             return campaign
+        except asyncio.CancelledError:
+            log.warning("pipeline.cancelled", campaign_id=str(campaign.id))
+            await repository.update_campaign_status(
+                self.db,
+                campaign.id,
+                CampaignStatus.FAILED,
+                error="campaign cancelled during application shutdown",
+            )
+            raise
         except Exception as exc:  # pragma: no cover — logging only
             log.exception("pipeline.failed", campaign_id=str(campaign.id))
             await repository.update_campaign_status(
@@ -234,6 +243,13 @@ class Pipeline:
 _BACKGROUND_TASKS: set[asyncio.Task[Campaign]] = set()
 
 
+def _campaign_task_done(task: asyncio.Task[Campaign]) -> None:
+    """Release a completed task and consume its already-logged exception."""
+    _BACKGROUND_TASKS.discard(task)
+    if not task.cancelled():
+        task.exception()
+
+
 async def launch_campaign(
     db: Database,
     *,
@@ -254,8 +270,20 @@ async def launch_campaign(
     pipeline = Pipeline(db, settings)
     task = asyncio.create_task(pipeline.run(campaign))
     _BACKGROUND_TASKS.add(task)
-    task.add_done_callback(_BACKGROUND_TASKS.discard)
+    task.add_done_callback(_campaign_task_done)
     return campaign
+
+
+async def shutdown_campaign_tasks(timeout: float = 10.0) -> None:
+    """Let active campaigns finish, then cancel work before DB shutdown."""
+    tasks = list(_BACKGROUND_TASKS)
+    if not tasks:
+        return
+    _, pending = await asyncio.wait(tasks, timeout=timeout)
+    for task in pending:
+        task.cancel()
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
 
 
 async def run_campaign_sync(

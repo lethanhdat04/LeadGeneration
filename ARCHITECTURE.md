@@ -1,6 +1,6 @@
 # Architecture
 
-A technical deep-dive on the AI Lead Generation Pipeline — what it does, why it's shaped this way, and what would change at scale.
+A technical deep-dive on SignalForge — what it does, why it is shaped this way, and what would change at scale.
 
 ---
 
@@ -100,9 +100,17 @@ The deliberate JSONB use is "always keep the raw response." If we later realize 
 
 ### Next.js 14 + shadcn/ui
 
-The brief asked for a dashboard; the dashboard's job is to make a Loom demo look credible. shadcn/ui hits the visual bar without dragging in a heavyweight component framework, and Tailwind keeps the customization cost low. Recharts handles the score-distribution bar chart in 30 lines.
+The dashboard is an operator workspace, not a decorative reporting layer. It launches ICP campaigns, follows each processing stage, filters the review queue, exposes cost telemetry, compares drafts, and applies guarded sales-status transitions. shadcn/ui provides accessible interaction primitives, Tailwind keeps the visual system small, and Recharts handles the score distribution.
 
-We avoid SWR/React Query intentionally — the dashboard is a reader, not an editor. A simple `useEffect` + filter-keyed refetch is enough and doesn't add another moving part.
+We avoid SWR/React Query intentionally at this scale. A small API client plus filter-keyed loading is enough, while a 2.5-second polling loop runs only when at least one campaign is active. Lead approval and sent actions update local state immediately after the API confirms the transition.
+
+### HTTP boundaries and operator safety
+
+- Campaign form input is trimmed, de-duplicated, and validated by Pydantic before work is queued.
+- Lead state changes enforce `ready_for_review → approved → sent`; invalid transitions return HTTP 409.
+- CSV export supports the current filter set or one explicit lead and includes all three draft variants.
+- CORS is configured with an environment-driven allow-list instead of a credentialed wildcard.
+- API-launched tasks keep strong references, consume failures after they are recorded, and drain or cancel before the database pool closes during shutdown.
 
 ---
 
@@ -110,7 +118,7 @@ We avoid SWR/React Query intentionally — the dashboard is a reader, not an edi
 
 ### What's good as-is
 
-- **One-process pipeline**: A 50-lead campaign with mocked AI runs end-to-end in ~5 seconds. With real Claude calls, ~30–60s. Fine for the volume one freelancer or a small team handles.
+- **One-process pipeline**: A 50-lead campaign with mocked AI runs quickly and real API calls remain appropriate for freelancer or small-team volume. Shutdown draining prevents the API from closing its DB pool underneath active tasks.
 - **Stateless services**: Every service module is a pure function from input to output. The DB is the only state.
 - **Cost-per-run visibility**: Every Claude call writes to `usage_events`, with input/output tokens and an estimated cost. `/api/usage` returns aggregates by stage. Operators see "this campaign cost $0.40" before billing closes.
 
@@ -128,6 +136,8 @@ We avoid SWR/React Query intentionally — the dashboard is a reader, not an edi
 ## 5. Cost analysis
 
 Estimated per 1,000 leads, with conservative average-token assumptions.
+
+Token rates are configuration assumptions, not billing guarantees. Verify them against [Anthropic's official pricing page](https://docs.anthropic.com/en/docs/about-claude/pricing) before a production forecast.
 
 ### Claude (Sonnet 4.5 list pricing: $3/Mtok in, $15/Mtok out)
 
@@ -164,7 +174,7 @@ A few choices that came up in design that we deliberately deferred:
 
 - **No vector store**. We aren't doing semantic search yet. If we add "find similar leads" or "deduplicate against past contacts," we'll add pgvector — but a column, not a service.
 - **No agent-style multi-turn Claude calls**. Each stage is a single Claude call with structured output. Multi-turn would be slower, more expensive, and harder to test without a clear quality benefit at this scope.
-- **No real-time progress events**. The dashboard polls `/api/campaigns/{id}` for status. Server-sent events would be nicer but the polling cost is invisible at this scale and the SSE plumbing isn't free.
+- **No real-time progress events**. While work is active, the dashboard polls the campaign, lead, and usage endpoints every 2.5 seconds. Server-sent events would be nicer, but the polling cost is negligible at this scale and the SSE plumbing is not free.
 - **No lead deduplication across campaigns**. If the same person shows up in two campaigns, they get two rows. Good enough for the freelance use case; a real CRM integration would dedupe on email.
 
 ---

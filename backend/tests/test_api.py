@@ -8,6 +8,8 @@ so we don't try to connect to a real Postgres.
 
 from __future__ import annotations
 
+import csv
+import io
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -118,12 +120,31 @@ async def test_approve_and_sent_transitions(
     )
     await run_campaign_sync(fake_db, name="approve-test", icp=icp, lead_count=3)
     leads = client.get("/api/leads").json()
-    lead_id = leads[0]["id"]
+    review_lead = next(lead for lead in leads if lead["status"] == "ready_for_review")
+    lead_id = review_lead["id"]
 
     approved = client.post(f"/api/leads/{lead_id}/approve").json()
     assert approved["status"] == "approved"
     sent = client.post(f"/api/leads/{lead_id}/sent").json()
     assert sent["status"] == "sent"
+
+
+async def test_invalid_lead_status_transitions_return_conflict(
+    client: TestClient, patched_repo, fake_db
+) -> None:
+    from src.models.campaign import ICPDefinition
+
+    icp = ICPDefinition(
+        target_roles=["CTO"], company_size="10-50", industries=["SaaS"]
+    )
+    await run_campaign_sync(fake_db, name="transition-test", icp=icp, lead_count=10)
+    leads = client.get("/api/leads").json()
+    rejected = next(lead for lead in leads if lead["status"] == "rejected")
+
+    approve = client.post(f"/api/leads/{rejected['id']}/approve")
+    sent = client.post(f"/api/leads/{rejected['id']}/sent")
+    assert approve.status_code == 409
+    assert sent.status_code == 409
 
 
 async def test_csv_export(client: TestClient, patched_repo, fake_db) -> None:
@@ -138,9 +159,22 @@ async def test_csv_export(client: TestClient, patched_repo, fake_db) -> None:
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/csv")
     body = res.text
-    lines = body.strip().split("\n")
-    assert lines[0].startswith("id,full_name,")
-    assert len(lines) == 4  # header + 3 rows
+    rows = list(csv.reader(io.StringIO(body)))
+    assert rows[0][:3] == ["id", "full_name", "title"]
+    assert rows[0][-2:] == ["subject_v3", "body_v3"]
+    assert len(rows) == 4  # header + 3 rows
+
+    lead_id = client.get("/api/leads").json()[0]["id"]
+    single = client.get(f"/api/leads.csv?lead_id={lead_id}")
+    assert single.status_code == 200
+    assert len(list(csv.reader(io.StringIO(single.text)))) == 2
+
+
+async def test_csv_rejects_inverted_score_range(
+    client: TestClient, patched_repo, fake_db
+) -> None:
+    response = client.get("/api/leads.csv?min_score=9&max_score=3")
+    assert response.status_code == 422
 
 
 async def test_usage_summary(client: TestClient, patched_repo, fake_db) -> None:

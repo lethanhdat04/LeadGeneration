@@ -1,6 +1,18 @@
 "use client";
 
-import { Building2, Linkedin, Mail, Sparkles } from "lucide-react";
+import { useState } from "react";
+import {
+  Building2,
+  Check,
+  Copy,
+  Download,
+  Linkedin,
+  Loader2,
+  Mail,
+  MapPin,
+  Phone,
+  Sparkles,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,9 +32,19 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   onApprove: (lead: Lead) => Promise<void> | void;
   onMarkSent: (lead: Lead) => Promise<void> | void;
+  exportUrl: string;
+  busy?: boolean;
 }
 
-export function LeadDrawer({ lead, open, onOpenChange, onApprove, onMarkSent }: Props) {
+export function LeadDrawer({
+  lead,
+  open,
+  onOpenChange,
+  onApprove,
+  onMarkSent,
+  exportUrl,
+  busy = false,
+}: Props) {
   if (!lead) return null;
 
   return (
@@ -54,6 +76,10 @@ export function LeadDrawer({ lead, open, onOpenChange, onApprove, onMarkSent }: 
           <div className="space-y-3 md:col-span-1">
             <SidebarSection title="Contact">
               {lead.email && <Row icon={<Mail className="h-4 w-4" />} value={lead.email} />}
+              {lead.phone && <Row icon={<Phone className="h-4 w-4" />} value={lead.phone} />}
+              {lead.location && (
+                <Row icon={<MapPin className="h-4 w-4" />} value={lead.location} />
+              )}
               {lead.linkedin_url && (
                 <Row
                   icon={<Linkedin className="h-4 w-4" />}
@@ -121,10 +147,27 @@ export function LeadDrawer({ lead, open, onOpenChange, onApprove, onMarkSent }: 
               </div>
             )}
 
-            <div className="flex gap-2 pt-4">
-              <Button onClick={() => onApprove(lead)}>Approve & export to CSV</Button>
-              <Button variant="outline" onClick={() => onMarkSent(lead)}>
+            <div className="flex flex-wrap gap-2 border-t pt-4">
+              <Button
+                onClick={() => onApprove(lead)}
+                disabled={busy || lead.status !== "ready_for_review"}
+                className="bg-emerald-950"
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                {lead.status === "approved" || lead.status === "sent" ? "Approved" : "Approve lead"}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => onMarkSent(lead)}
+                disabled={busy || lead.status !== "approved"}
+              >
                 Mark as sent
+              </Button>
+              <Button variant="outline" asChild>
+                <a href={exportUrl} target="_blank" rel="noreferrer">
+                  <Download className="h-4 w-4" />
+                  Export this lead
+                </a>
               </Button>
             </div>
           </div>
@@ -170,13 +213,27 @@ function Row({
 }
 
 function DraftCard({ draft }: { draft: EmailDraft }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copyDraft() {
+    await navigator.clipboard.writeText(`Subject: ${draft.subject}\n\n${draft.body}`);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  }
+
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-4">
-      <div>
+    <div className="space-y-3 rounded-xl border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
         <div className="text-xs uppercase tracking-wide text-muted-foreground">
           Subject
         </div>
         <div className="font-medium">{draft.subject}</div>
+        </div>
+        <Button variant="ghost" size="sm" onClick={copyDraft}>
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          {copied ? "Copied" : "Copy"}
+        </Button>
       </div>
       <div>
         <div className="text-xs uppercase tracking-wide text-muted-foreground">

@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class CampaignStatus(StrEnum):
@@ -59,6 +59,27 @@ class CampaignCreate(BaseModel):
     geography: list[str] = Field(default_factory=lambda: ["United States"])
     signals: list[str] = Field(default_factory=list)
     lead_count: int = Field(default=50, ge=1, le=500)
+
+    @field_validator("name", "company_size")
+    @classmethod
+    def _strip_required_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("must not be blank")
+        return cleaned
+
+    @field_validator("target_roles", "industries", "geography", "signals")
+    @classmethod
+    def _clean_list_values(cls, values: list[str]) -> list[str]:
+        """Trim and de-duplicate comma-separated form values."""
+        return list(dict.fromkeys(value.strip() for value in values if value.strip()))
+
+    @field_validator("target_roles", "industries", "geography")
+    @classmethod
+    def _require_list_values(cls, values: list[str]) -> list[str]:
+        if not values:
+            raise ValueError("must contain at least one non-blank value")
+        return values
 
     def to_icp(self) -> ICPDefinition:
         return ICPDefinition(

@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     app_port: int = 8000
     log_level: str = "INFO"
     demo_mode: bool = False
+    cors_origins: str = "http://localhost:3000"
 
     # --- Anthropic
     anthropic_api_key: str = "sk-ant-REPLACE_ME"
@@ -67,6 +68,12 @@ class Settings(BaseSettings):
     @property
     def slack_enabled(self) -> bool:
         return bool(self.slack_webhook_url)
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Return the comma-separated browser origins accepted by the API."""
+        origins = [origin.strip() for origin in self.cors_origins.split(",")]
+        return [origin for origin in origins if origin]
 
 
 @lru_cache(maxsize=1)

@@ -1,4 +1,11 @@
-import type { Campaign, Lead, LeadStatus, UsageSummary } from "./types";
+import type {
+  ApiInfo,
+  Campaign,
+  CampaignCreate,
+  Lead,
+  LeadStatus,
+  UsageSummary,
+} from "./types";
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ??
@@ -11,13 +18,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     cache: "no-store",
   });
   if (!res.ok) {
-    const detail = await res.text().catch(() => res.statusText);
-    throw new Error(`api ${res.status}: ${detail}`);
+    const body = await res.text().catch(() => "");
+    let detail = body || res.statusText;
+    try {
+      const parsed = JSON.parse(body) as { detail?: string };
+      detail = parsed.detail ?? detail;
+    } catch {
+      // The response is plain text; use it as-is.
+    }
+    throw new Error(detail);
   }
   return (await res.json()) as T;
 }
 
 export const api = {
+  info: () => request<ApiInfo>("/"),
+  createCampaign: (payload: CampaignCreate) =>
+    request<Campaign>("/api/campaigns", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   listCampaigns: () => request<Campaign[]>("/api/campaigns"),
   listLeads: (params: {
     campaignId?: string;
@@ -40,11 +60,23 @@ export const api = {
     request<Lead>(`/api/leads/${id}/approve`, { method: "POST" }),
   markSent: (id: string) =>
     request<Lead>(`/api/leads/${id}/sent`, { method: "POST" }),
-  usage: () => request<UsageSummary>("/api/usage"),
-  csvExportUrl: (params: { campaignId?: string; minScore?: number } = {}) => {
+  usage: (campaignId?: string) =>
+    request<UsageSummary>(
+      `/api/usage${campaignId ? `?campaign_id=${encodeURIComponent(campaignId)}` : ""}`,
+    ),
+  csvExportUrl: (params: {
+    leadId?: string;
+    campaignId?: string;
+    minScore?: number;
+    maxScore?: number;
+    status?: LeadStatus;
+  } = {}) => {
     const qs = new URLSearchParams();
+    if (params.leadId) qs.set("lead_id", params.leadId);
     if (params.campaignId) qs.set("campaign_id", params.campaignId);
     if (params.minScore != null) qs.set("min_score", String(params.minScore));
+    if (params.maxScore != null) qs.set("max_score", String(params.maxScore));
+    if (params.status) qs.set("status", params.status);
     const q = qs.toString();
     return `${BASE_URL}/api/leads.csv${q ? "?" + q : ""}`;
   },

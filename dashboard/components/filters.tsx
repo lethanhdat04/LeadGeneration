@@ -1,5 +1,7 @@
 "use client";
 
+import { RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -24,6 +26,7 @@ interface Props {
 }
 
 const STATUS_OPTIONS: LeadStatus[] = [
+  "new",
   "qualified",
   "rejected",
   "ready_for_review",
@@ -44,7 +47,7 @@ export function Filters({ campaigns, value, onChange }: Props) {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.4fr_0.7fr_0.7fr_1fr_auto] xl:items-end">
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
           Campaign
@@ -118,6 +121,18 @@ export function Filters({ campaigns, value, onChange }: Props) {
           </SelectContent>
         </Select>
       </div>
+
+      <Button
+        variant="ghost"
+        size="icon"
+        type="button"
+        aria-label="Reset filters"
+        title="Reset filters"
+        onClick={() => onChange({})}
+        disabled={Object.keys(value).length === 0}
+      >
+        <RotateCcw className="h-4 w-4" />
+      </Button>
     </div>
   );
 }

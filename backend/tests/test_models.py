@@ -39,6 +39,30 @@ class TestCampaignCreate:
         assert icp.target_roles == ["CTO"]
         assert icp.signals == ["raised Series A"]
 
+    def test_input_is_trimmed_and_deduplicated(self) -> None:
+        body = CampaignCreate(
+            name="  Q1 SaaS  ",
+            target_roles=[" CTO ", "CTO", ""],
+            company_size=" 10-50 ",
+            industries=[" SaaS ", "SaaS"],
+            geography=[" US "],
+            signals=[" hiring ", "hiring"],
+        )
+        assert body.name == "Q1 SaaS"
+        assert body.company_size == "10-50"
+        assert body.target_roles == ["CTO"]
+        assert body.industries == ["SaaS"]
+        assert body.signals == ["hiring"]
+
+    def test_blank_required_values_are_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            CampaignCreate(
+                name=" ",
+                target_roles=[" "],
+                company_size=" ",
+                industries=[" "],
+            )
+
     def test_lead_count_bounds(self) -> None:
         with pytest.raises(ValidationError):
             CampaignCreate(
