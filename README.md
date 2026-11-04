@@ -2,12 +2,16 @@
 
 > Turn an ideal customer profile into enriched, qualified B2B leads with three review-ready outreach drafts each.
 
-[![Backend tests](https://img.shields.io/badge/tests-40%20passing-brightgreen)](backend/tests)
+[![Backend tests](https://img.shields.io/badge/tests-42%20passing-brightgreen)](backend/tests)
 [![Coverage](https://img.shields.io/badge/coverage-76%25-brightgreen)](backend/tests)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](backend/pyproject.toml)
 [![Next.js](https://img.shields.io/badge/next.js-14-black)](dashboard/package.json)
 
 ![SignalForge social preview](dashboard/public/og.png)
+
+| Pipeline and review queue | Lead evidence and email drafts | ICP campaign launcher |
+|:-:|:-:|:-:|
+| ![Dashboard with campaign progress and stats](docs/screenshots/01-dashboard-hero.png) | ![Lead drawer with reasoning, hooks and three drafts](docs/screenshots/02-lead-drawer.png) | ![Campaign form](docs/screenshots/03-campaign-launcher.png) |
 
 Vietnamese portfolio walkthrough: [docs/PORTFOLIO_GUIDE_VI.md](docs/PORTFOLIO_GUIDE_VI.md).
 
@@ -256,7 +260,7 @@ lead-pipeline/
 │   │   ├── workers/
 │   │   │   └── pipeline.py       # orchestrator
 │   │   └── utils/                # logging / retry / cost
-│   └── tests/                    # 40 tests, 76% coverage
+│   └── tests/                    # 42 tests, 76% coverage
 ├── dashboard/                    # Next.js 14 app
 │   ├── app/                      # App Router pages
 │   ├── components/               # shadcn-style UI primitives
@@ -309,7 +313,7 @@ This was built as a portfolio project for an Upwork freelance profile. Beyond "d
 
 - **Realistic at scale**: async everywhere, retries with exponential-jitter, semaphore-gated Claude concurrency, per-call token + cost telemetry.
 - **Demo-able**: `make demo` runs the full pipeline with no API keys, no manual seeding, no setup beyond Docker.
-- **Reviewable**: typed Python (Pydantic + mypy strict), repository-pattern SQL, structured logging with correlation IDs, 40 tests at 76% coverage.
+- **Reviewable**: typed Python (Pydantic + mypy strict), repository-pattern SQL, structured logging with correlation IDs, 42 tests at 76% coverage.
 - **Replaceable parts**: every external integration (Apify, Apollo, Claude, Slack) lives behind a service class, so swapping a vendor is one file.
 
 If you're reading this on GitHub: thanks for taking a look. Open an issue or DM me if you'd like to chat about the design choices in [ARCHITECTURE.md](ARCHITECTURE.md).

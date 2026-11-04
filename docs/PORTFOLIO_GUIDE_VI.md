@@ -107,7 +107,7 @@ Vì đường chạy demo vẫn dùng cùng orchestrator, model và repository i
 
 ## 7. Chất lượng hiện tại
 
-- 40 bài kiểm thử backend đều vượt qua.
+- 42 bài kiểm thử backend đều vượt qua.
 - 76% statement coverage; pipeline orchestrator đạt 93%.
 - Ruff và mypy strict đều vượt qua.
 - Dashboard vượt qua TypeScript check và production build.
@@ -160,7 +160,7 @@ Nhấn `Ctrl-C` để dừng và tắt container demo.
 
 ### 2:20–3:00 — Kỹ thuật
 
-“Backend dùng FastAPI async, PostgreSQL và service adapter cho Apify/Apollo/Claude. Mọi call AI có token-cost telemetry, retry và concurrency limit. Demo chạy hoàn toàn bằng fixture nhưng vẫn đi qua cùng pipeline. Repo hiện có 40 tests, 76% coverage, strict typing và production build đã được xác minh.”
+“Backend dùng FastAPI async, PostgreSQL và service adapter cho Apify/Apollo/Claude. Mọi call AI có token-cost telemetry, retry và concurrency limit. Demo chạy hoàn toàn bằng fixture nhưng vẫn đi qua cùng pipeline. Repo hiện có 42 tests, 76% coverage, strict typing và production build đã được xác minh.”
 
 ## 10. Những điểm nên nhấn mạnh khi phỏng vấn
 
