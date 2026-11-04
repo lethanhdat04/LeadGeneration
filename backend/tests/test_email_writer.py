@@ -86,3 +86,15 @@ async def test_first_variant_uses_recommended_angle(
 ) -> None:
     drafts = await EmailWriterService().write(raw, enriched, qualification)
     assert drafts[0].angle == qualification.recommended_angle
+
+
+def test_hook_sentences_keep_casing_and_read_naturally() -> None:
+    from src.services.email_writer import _hook_sentence
+
+    assert _hook_sentence("Recently closed $8M Series A") == (
+        "Congrats on the recently closed $8M Series A."
+    )
+    assert _hook_sentence('Posted: "Lessons from migrating off Heroku."') == (
+        'I enjoyed your post "Lessons from migrating off Heroku."'
+    )
+    assert "Notion, PostgreSQL" in _hook_sentence("Tech stack includes Notion, PostgreSQL")

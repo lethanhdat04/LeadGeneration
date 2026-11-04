@@ -148,3 +148,12 @@ def _fake_tool_message(
     ]
     msg.usage = MagicMock(input_tokens=input_tokens, output_tokens=output_tokens)
     return msg
+
+
+def test_role_match_uses_whole_words() -> None:
+    from src.services.qualifier import _matched_role
+
+    # "Director" contains the letters "cto"; it must not count as a CTO match.
+    assert _matched_role("Director of Engineering", ["CTO"]) is None
+    assert _matched_role("Co-founder & CTO", ["CTO", "VP Engineering"]) == "CTO"
+    assert _matched_role("VP Engineering", ["CTO", "VP Engineering"]) == "VP Engineering"

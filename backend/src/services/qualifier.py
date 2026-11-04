@@ -9,6 +9,7 @@ to force structured JSON output that exactly matches ``QualificationResult``.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 from uuid import UUID
 
@@ -162,11 +163,9 @@ def _mock_qualify(
     """
     score = 4
 
-    # Role match
-    role_match = bool(
-        raw.title
-        and any(target.lower() in raw.title.lower() for target in icp.target_roles)
-    )
+    # Role match on whole words: a plain substring test matched "CTO" inside "Director".
+    matched_role = _matched_role(raw.title, icp.target_roles)
+    role_match = matched_role is not None
     if role_match:
         score += 2
 
@@ -218,7 +217,7 @@ def _mock_qualify(
         else "curiosity"
     )
 
-    reasoning = _mock_reasoning(score, role_match, enriched, icp)
+    reasoning = _mock_reasoning(score, matched_role, enriched)
 
     return QualificationResult(
         score=score,
@@ -228,17 +227,24 @@ def _mock_qualify(
     )
 
 
-def _mock_reasoning(
-    score: int, role_match: bool, enriched: EnrichedLead, icp: ICPDefinition
-) -> str:
+def _matched_role(title: str | None, targets: list[str]) -> str | None:
+    if not title:
+        return None
+    for target in targets:
+        if re.search(rf"\b{re.escape(target)}\b", title, re.IGNORECASE):
+            return target
+    return None
+
+
+def _mock_reasoning(score: int, matched_role: str | None, enriched: EnrichedLead) -> str:
     fit_word = (
         "Strong"
         if score >= 8
         else "Solid" if score >= 6 else "Marginal" if score >= 4 else "Weak"
     )
     role_phrase = (
-        f"role aligns directly with target {icp.target_roles[0]}"
-        if role_match
+        f"title matches the target role {matched_role}"
+        if matched_role
         else "role is adjacent rather than core to the ICP"
     )
     funding_phrase = (

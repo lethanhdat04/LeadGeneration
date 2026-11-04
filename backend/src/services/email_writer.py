@@ -235,6 +235,24 @@ def _mock_subject(
     return rng.choice(pool[angle])
 
 
+def _hook_sentence(hook: str) -> str:
+    """Turn a qualifier hook into a sentence that reads naturally in an email.
+
+    Hooks keep their original casing ("Series A", product names); the old
+    templates lowercased them and spliced quotes mid-sentence.
+    """
+    h = hook.strip()
+    if h.startswith("Recently closed "):
+        return f"Congrats on the recently closed {h.removeprefix('Recently closed ')}."
+    if h.startswith("Posted:"):
+        post = h.removeprefix("Posted:").strip().strip('"').rstrip(".!?… ")
+        return f'I enjoyed your post "{post}."'
+    if h.startswith("Tech stack includes "):
+        stack = h.removeprefix("Tech stack includes ")
+        return f"Your tech stack ({stack}) looks a lot like our best customers'."
+    return h if h.endswith((".", "!", "?")) else f"{h}."
+
+
 def _mock_body(
     angle: RecommendedAngle,
     first_name: str,
@@ -244,35 +262,33 @@ def _mock_body(
     hook2: str,
 ) -> str:
     company = raw.company
+    industry = enriched.industry or "B2B"
+    size = f"teams of {enriched.company_size} people" if enriched.company_size else "teams your size"
+    fact1 = _hook_sentence(hook1)
+    fact2 = f" {_hook_sentence(hook2)}" if hook2 != hook1 else ""
     templates = {
         "pain_point": (
-            f"Hi {first_name},\n\nNoticed that {hook1.lower()} — most teams at "
-            f"{enriched.company_size or 'your size'} hit a real outbound bottleneck "
-            f"around that point. We've been seeing reps spend ~6 hrs/wk just qualifying "
-            f"leads that won't close. {hook2}, so the upside is real.\n\nWorth a 15-min "
-            f"call next week to compare notes? Happy to come prepared with a quick "
-            f"workup on {company}."
+            f"Hi {first_name},\n\n{fact1} {size[0].upper()}{size[1:]} often hit an outbound "
+            f"bottleneck around this stage, with reps spending about 6 hours a week qualifying "
+            f"leads that never close.{fact2}\n\nWorth a 15-min call next week? I can bring a "
+            f"short workup on {company}."
         ),
         "social_proof": (
-            f"Hi {first_name},\n\nWe just helped a {enriched.funding_stage or 'similar'} "
-            f"team in {enriched.industry or 'your space'} 3x their qualified pipeline "
-            f"in a quarter. Saw {hook1.lower()} — that's the exact moment our playbook "
-            f"shines. Combined with {hook2.lower()}, the path to a fast win is short.\n\n"
-            f"Open to a 15-min call to see if the same playbook fits {company}?"
+            f"Hi {first_name},\n\n{fact1} We recently helped a "
+            f"{enriched.funding_stage or 'growth-stage'} {industry} team triple its qualified "
+            f"pipeline in one quarter, and {company} looks to be at a similar point.{fact2}\n\n"
+            f"Open to a 15-min call to see if the same playbook fits?"
         ),
         "curiosity": (
-            f"Hi {first_name},\n\nQuick one — {hook1.lower()} caught my eye. We've been "
-            f"running a small experiment with three {enriched.industry or 'B2B'} teams "
-            f"around exactly that. {hook2}, which made me think you'd find the data "
-            f"interesting.\n\nWorth a 15-min call to swap notes? No pitch — just curious "
-            f"how you're thinking about it at {company}."
+            f"Hi {first_name},\n\n{fact1} We're running a small experiment with three "
+            f"{industry} teams on how outbound changes at moments like this, and I think "
+            f"you'd find the data interesting.{fact2}\n\nWorth a 15-min call to swap notes? "
+            f"No pitch, just curious how you're approaching it at {company}."
         ),
         "value_prop": (
-            f"Hi {first_name},\n\nFor teams like {company} — {enriched.company_size or '50-200 person'} "
-            f"{enriched.industry or 'SaaS'} shops — we typically lift qualified pipeline "
-            f"30-50% in the first quarter. {hook1}, and {hook2.lower()} — both classic "
-            f"signals our model latches onto.\n\nIf the numbers ring true, would a "
-            f"15-min call next week make sense?"
+            f"Hi {first_name},\n\nFor {industry} {size} like {company}, we typically lift "
+            f"qualified pipeline 30–50% in the first quarter. {fact1}{fact2}\n\n"
+            f"If that rings true, would a 15-min call next week make sense?"
         ),
     }
     return templates[angle]
